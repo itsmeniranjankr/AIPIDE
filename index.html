@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PythonAI | Neural IDE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Monaco Editor Loader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@300;400;600;700&display=swap');
+
+        :root {
+            --bg: #0d0d0f;
+            --panel: #16161a;
+            --accent: #3b82f6;
+            --border: rgba(255, 255, 255, 0.06);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: #e2e8f0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #editor-container {
+            flex-grow: 1;
+            height: 100%;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+
+        .glass {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+        }
+
+        .terminal-scroll::-webkit-scrollbar { width: 4px; }
+        .terminal-scroll::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+
+        .ai-pulse {
+            position: relative;
+        }
+        .ai-pulse::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border: 2px solid var(--accent);
+            border-radius: 50%;
+            opacity: 0;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.9); opacity: 0.8; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        .diag-card {
+            background: rgba(255, 255, 255, 0.02);
+            border-left: 3px solid transparent;
+            transition: all 0.2s;
+        }
+        .diag-error { border-color: #ef4444; background: rgba(239, 68, 68, 0.05); }
+        .diag-logic { border-color: #f59e0b; background: rgba(245, 158, 11, 0.05); }
+        .diag-success { border-color: #10b981; background: rgba(16, 185, 129, 0.05); }
+    </style>
+</head>
+<body>
+
+    <!-- Top Navigation -->
+    <header class="h-14 px-6 border-b border-white/5 flex items-center justify-between bg-black/40 backdrop-blur-xl z-50">
+        <div class="flex items-center gap-6">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <i class="fa-brands fa-python text-white text-lg"></i>
+                </div>
+                <span class="font-bold tracking-tight text-white">PYTHON<span class="text-blue-500">AI</span></span>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button id="runBtn" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-1.5 rounded-md text-sm font-semibold flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-blue-600/20">
+                    <i class="fa-solid fa-play text-[10px]"></i> RUN & ANALYZE
+                </button>
+                <button id="fixBtn" class="bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 px-5 py-1.5 rounded-md text-sm font-semibold flex items-center gap-2 transition-all">
+                    <i class="fa-solid fa-wand-sparkles text-[10px] text-blue-400"></i> AI FIX
+                </button>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <div id="aiStatus" class="text-[11px] font-medium text-slate-500 flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]"></div>
+                NEURAL CORE READY
+            </div>
+        </div>
+    </header>
+
+    <!-- Main IDE Interface (Restructured to side-by-side) -->
+    <main class="flex-grow flex flex-col md:flex-row gap-4 p-4 overflow-hidden">
+        
+        <!-- Left Section: Code Editor (60% width on desktop) -->
+        <div class="md:w-3/5 flex flex-col glass overflow-hidden min-h-[400px]">
+            <div class="px-4 py-2 bg-white/5 border-b border-white/5 flex justify-between items-center">
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                    <i class="fa-regular fa-file-lines text-blue-400"></i> script.py
+                </div>
+                <div class="text-[10px] text-slate-500 font-mono">Python 3.12 (Neural Runtime)</div>
+            </div>
+            <div id="editor-container" class="relative"></div>
+        </div>
+
+        <!-- Right Section: Analysis & Terminal (40% width on desktop) -->
+        <div class="md:w-2/5 flex flex-col gap-4 overflow-hidden">
+            
+            <!-- Analysis Panel (Diagnostics) -->
+            <div class="flex-[1.2] flex flex-col glass overflow-hidden">
+                <div class="px-4 py-3 border-b border-white/5 flex items-center justify-between">
+                    <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-widest">AI Diagnostics</h3>
+                    <div class="flex gap-2">
+                        <span id="errorCount" class="px-2 py-0.5 bg-red-500/10 text-red-400 rounded text-[10px] font-bold hidden">0 ISSUES</span>
+                    </div>
+                </div>
+                <div id="diagnostics" class="p-4 overflow-y-auto space-y-3 terminal-scroll flex-grow">
+                    <div class="text-xs text-slate-600 italic">Enter Python code and click Run to trigger neural verification.</div>
+                </div>
+            </div>
+
+            <!-- Execution Terminal -->
+            <div class="flex-1 flex flex-col glass overflow-hidden bg-black/60">
+                <div class="px-4 py-2 border-b border-white/5 bg-white/5 flex items-center gap-2">
+                    <i class="fa-solid fa-terminal text-[10px] text-slate-500"></i>
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-widest">Execution Terminal</span>
+                </div>
+                <div id="terminal" class="p-4 overflow-y-auto font-mono text-xs leading-relaxed flex-grow terminal-scroll">
+                    <div class="text-blue-500/60 font-bold mb-1">>> Neural Core initialized. Ready for execution.</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Silence ResizeObserver error
+        window.addEventListener('error', e => {
+            if (e.message.includes('ResizeObserver')) e.stopImmediatePropagation();
+        });
+
+        const MODEL = "gemini-2.5-flash-preview-09-2025";
+        const apiKey = ""; // Runtime provides the key
+        let editor;
+
+        // --- Monaco Initialization ---
+        require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' } });
+        require(['vs/editor/editor.main'], function () {
+            editor = monaco.editor.create(document.getElementById('editor-container'), {
+                value: [
+                    '# Python Logical Error Detection',
+                    'import math',
+                    '',
+                    'def get_circle_area(radius):',
+                    '    # AI will detect this logical flaw (diameter formula used for area)',
+                    '    return 2 * math.pi * radius',
+                    '',
+                    'print(f"Result: {get_circle_area(5)}")'
+                ].join('\n'),
+                language: 'python', 
+                theme: 'vs-dark', 
+                automaticLayout: true, 
+                fontSize: 14,
+                fontFamily: "'Fira Code', monospace", 
+                minimap: { enabled: false }, 
+                padding: { top: 20 },
+                scrollbar: { vertical: 'auto', horizontal: 'auto' }
+            });
+        });
+
+        // --- API & Core Logic ---
+        async function fetchWithRetry(url, options, retries = 5, backoff = 1000) {
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    const errMsg = errorData.error?.message || `HTTP ${response.status}`;
+                    if (response.status === 403 || response.status === 400) throw new Error(`Critical API Error: ${errMsg}`);
+                    throw new Error(errMsg);
+                }
+                return response;
+            } catch (err) {
+                if (retries > 0 && !err.message.includes('Critical')) {
+                    logToTerminal(`Snag detected. Retrying in ${backoff/1000}s...`, "info");
+                    await new Promise(r => setTimeout(r, backoff));
+                    return fetchWithRetry(url, options, retries - 1, backoff * 2);
+                }
+                throw err;
+            }
+        }
+
+        async function analyzeAndRun(autoFix = false) {
+            if (!editor) return;
+            
+            const code = editor.getValue();
+            setUiLoading(true);
+            logToTerminal("Starting Neural Interpreter...", "info");
+
+            const systemPrompt = `You are a state-of-the-art Python Compiler and Logic Engine. 
+            Analyze the provided Python code for:
+            1. TOKEN ERRORS: Syntax, indentation, typos.
+            2. LOGICAL ERRORS: Semantic bugs (formulas, infinite loops).
+            3. EXECUTION: Simulate script and return stdout.
+            Return JSON: { "isValid": bool, "tokenErrors": [{"line": int, "msg": "str"}], "logicErrors": [{"line": int, "msg": "str"}], "correctedCode": "str", "explanation": "str", "stdout": "str", "variableState": [{"key": "str", "value": "str"}] }`;
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`;
+                const response = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: code }] }],
+                        systemInstruction: { parts: [{ text: systemPrompt }] },
+                        generationConfig: { 
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    isValid: { type: "boolean" },
+                                    tokenErrors: { type: "ARRAY", items: { type: "OBJECT", properties: { line: { type: "number" }, msg: { type: "string" } } } },
+                                    logicErrors: { type: "ARRAY", items: { type: "OBJECT", properties: { line: { type: "number" }, msg: { type: "string" } } } },
+                                    correctedCode: { type: "string" },
+                                    explanation: { type: "string" },
+                                    stdout: { type: "string" },
+                                    variableState: { type: "ARRAY", items: { type: "OBJECT", properties: { key: { type: "string" }, value: { type: "string" } }, required: ["key", "value"] } }
+                                },
+                                required: ["isValid", "correctedCode", "explanation", "stdout"]
+                            }
+                        }
+                    })
+                });
+                
+                const data = await response.json();
+                const result = JSON.parse(data.candidates[0].content.parts[0].text);
+                renderResults(result, autoFix);
+
+            } catch (err) {
+                logToTerminal(`System Error: ${err.message}`, "error");
+            } finally {
+                setUiLoading(false);
+            }
+        }
+
+        function renderResults(res, autoFix) {
+            const diagPanel = document.getElementById('diagnostics');
+            const errBadge = document.getElementById('errorCount');
+            diagPanel.innerHTML = "";
+            const totalErrs = (res.tokenErrors?.length || 0) + (res.logicErrors?.length || 0);
+            
+            if (totalErrs > 0) {
+                errBadge.innerText = `${totalErrs} ISSUES FOUND`;
+                errBadge.classList.remove('hidden');
+                if (res.tokenErrors) res.tokenErrors.forEach(e => addDiagItem('Token Error', e.msg, e.line, 'diag-error'));
+                if (res.logicErrors) res.logicErrors.forEach(e => addDiagItem('Logic Flaw', e.msg, e.line, 'diag-logic'));
+                if (autoFix && res.correctedCode) editor.setValue(res.correctedCode);
+            } else {
+                errBadge.classList.add('hidden');
+                diagPanel.innerHTML = `<div class="diag-card diag-success p-3 rounded-lg text-xs text-green-400"><i class="fa-solid fa-circle-check mr-2"></i> Clean execution.</div>`;
+                
+                if (res.variableState && res.variableState.length > 0) {
+                    const varDiv = document.createElement('div');
+                    varDiv.className = "mt-4 p-3 bg-white/5 rounded-lg border border-white/5";
+                    varDiv.innerHTML = '<h4 class="text-[10px] font-bold text-slate-500 uppercase mb-2">Final Variable States</h4>';
+                    res.variableState.forEach(v => {
+                        varDiv.innerHTML += `<div class="flex justify-between text-[11px] font-mono mb-1"><span class="text-blue-400">${v.key}</span><span class="text-slate-400">${v.value}</span></div>`;
+                    });
+                    diagPanel.appendChild(varDiv);
+                }
+            }
+
+            if (res.stdout) logToTerminal(res.stdout, "success");
+            if (res.explanation) logToTerminal(`AI Insight: ${res.explanation}`, "info");
+        }
+
+        function addDiagItem(type, msg, line, cssClass) {
+            const div = document.createElement('div');
+            div.className = `diag-card ${cssClass} p-3 rounded-lg text-[11px] mb-2`;
+            div.innerHTML = `<div class="flex justify-between"><b>${type}</b><span>LINE ${line}</span></div><p>${msg}</p>`;
+            document.getElementById('diagnostics').appendChild(div);
+        }
+
+        function logToTerminal(msg, type) {
+            const term = document.getElementById('terminal');
+            const div = document.createElement('div');
+            const colorClass = type === 'error' ? 'text-red-500' : type === 'success' ? 'text-green-500 font-bold' : 'text-slate-400';
+            div.className = `mb-1 ${colorClass}`;
+            div.innerText = msg.startsWith('>>') ? msg : `>> ${msg}`;
+            term.appendChild(div);
+            term.scrollTop = term.scrollHeight;
+        }
+
+        function setUiLoading(isLoading) {
+            document.getElementById('runBtn').disabled = isLoading;
+            document.getElementById('aiStatus').innerHTML = isLoading ? `<div class="w-2 h-2 rounded-full bg-blue-500 ai-pulse"></div> RUNNING...` : `<div class="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]"></div> READY`;
+        }
+
+        document.getElementById('runBtn').onclick = () => analyzeAndRun(false);
+        document.getElementById('fixBtn').onclick = () => analyzeAndRun(true);
+    </script>
+</body>
+</html>
