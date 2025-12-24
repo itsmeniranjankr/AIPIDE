@@ -6,41 +6,6 @@ PythonAI is a cutting-edge, single-file web-based IDE designed to bridge the gap
 
 Traditional compilers are excellent at catching syntax errors (tokens), but they are blind to logical intent.
 
-Feature
-
-Standard Compiler
-
-PythonAI (Neural)
-
-Syntax Error Detection
-
-✅
-
-✅
-
-Infinite Loop Prediction
-
-❌
-
-✅
-
-Mathematical Logic Audit
-
-❌
-
-✅
-
-Contextual Auto-Fix
-
-❌
-
-✅
-
-Semantic Analysis
-
-❌
-
-✅
 
 🚀 Key Features
 
@@ -84,28 +49,4 @@ Icons: FontAwesome 6
 
 PythonAI is designed as a single-file application, making it incredibly easy to deploy on GitHub Pages, Vercel, or Netlify.
 
-Clone the repository:
 
-git clone [https://github.com/your-username/python-ai-ide.git](https://github.com/your-username/python-ai-ide.git)
-
-
-Configure API Key:
-
-Locate the apiKey constant in index.html.
-
-Add your Gemini API Key from the Google AI Studio.
-
-Run:
-Simply open index.html in any modern web browser.
-
-🛡️ Security Note
-
-The current version is a client-side implementation. For public deployment, it is recommended to:
-
-Use Environment Variables for the API Key.
-
-Restrict your API key to your specific domain via the Google Cloud Console.
-
-📄 License
-
-This project is licensed under the MIT License.
