@@ -102,10 +102,10 @@
         </div>
     </header>
 
-    <!-- Main IDE Interface (Restructured to side-by-side) -->
+    <!-- Main IDE Interface -->
     <main class="flex-grow flex flex-col md:flex-row gap-4 p-4 overflow-hidden">
         
-        <!-- Left Section: Code Editor (60% width on desktop) -->
+        <!-- Left Section: Code Editor -->
         <div class="md:w-3/5 flex flex-col glass overflow-hidden min-h-[400px]">
             <div class="px-4 py-2 bg-white/5 border-b border-white/5 flex justify-between items-center">
                 <div class="text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
@@ -116,10 +116,10 @@
             <div id="editor-container" class="relative"></div>
         </div>
 
-        <!-- Right Section: Analysis & Terminal (40% width on desktop) -->
+        <!-- Right Section: Analysis & Terminal -->
         <div class="md:w-2/5 flex flex-col gap-4 overflow-hidden">
             
-            <!-- Analysis Panel (Diagnostics) -->
+            <!-- Analysis Panel -->
             <div class="flex-[1.2] flex flex-col glass overflow-hidden">
                 <div class="px-4 py-3 border-b border-white/5 flex items-center justify-between">
                     <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-widest">AI Diagnostics</h3>
@@ -152,7 +152,8 @@
         });
 
         const MODEL = "gemini-2.5-flash-preview-09-2025";
-        const apiKey = ""; // Runtime provides the key
+        // User provided API Key embedded here
+        const apiKey = "AIzaSyCwZkP53KseSIeEpBkXxO6Z8N6dJQ2l9dc"; 
         let editor;
 
         // --- Monaco Initialization ---
@@ -181,13 +182,16 @@
         });
 
         // --- API & Core Logic ---
-        async function fetchWithRetry(url, options, retries = 5, backoff = 1000) {
+        async function fetchWithRetry(url, options, retries = 3, backoff = 1000) {
             try {
                 const response = await fetch(url, options);
                 if (!response.ok) {
                     const errorData = await response.json().catch(() => ({}));
                     const errMsg = errorData.error?.message || `HTTP ${response.status}`;
-                    if (response.status === 403 || response.status === 400) throw new Error(`Critical API Error: ${errMsg}`);
+                    // Don't retry on client errors like 403 or 400
+                    if (response.status === 403 || response.status === 401 || response.status === 400) {
+                        throw new Error(`Critical API Error: ${errMsg}`);
+                    }
                     throw new Error(errMsg);
                 }
                 return response;
@@ -203,6 +207,10 @@
 
         async function analyzeAndRun(autoFix = false) {
             if (!editor) return;
+            if (!apiKey) {
+                logToTerminal("System Error: API Key is missing. Please embed your key in the script.", "error");
+                return;
+            }
             
             const code = editor.getValue();
             setUiLoading(true);
@@ -243,6 +251,9 @@
                 });
                 
                 const data = await response.json();
+                if (!data.candidates?.[0]?.content?.parts?.[0]?.text) {
+                    throw new Error("The AI core failed to generate a response. Please check your prompt or API status.");
+                }
                 const result = JSON.parse(data.candidates[0].content.parts[0].text);
                 renderResults(result, autoFix);
 
